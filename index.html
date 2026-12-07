@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Project 3: Textured Model Viewer</title>
+  <title><title>Neon Nights - Graphics BLINK</title></title>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #26262b;
                  font: 14px/1.4 system-ui, sans-serif; color: #eee; }
@@ -18,12 +18,50 @@
     #error { position: absolute; inset: 0; margin: auto; width: min(560px, 90%); height: fit-content;
              padding: 16px; background: #5a1d1d; border: 1px solid #c44; border-radius: 6px;
              white-space: pre-wrap; font-family: ui-monospace, monospace; }
+    #panel {
+      width: 280px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    #panel h1 {
+      font-size: 24px;
+      color: #66ddff;
+      margin: 0 0 5px;
+    }
+
+    #panel h3 {
+      font-size: 15px;
+      margin: 0 0 10px;
+    }
+
+    #panel p {
+      font-size: 12px;
+      color: #ccc;
+    }
+
+    #panel hr {
+      border: none;
+      border-top: 1px solid #555;
+      margin: 12px 0;
+    }
   </style>
 </head>
 <body>
   <canvas id="canvas"></canvas>
 
   <div id="panel">
+    <header>
+      <h1>Neon Nights</h1>
+      <h3>Brayden Molinyawe</h3>
+      <p>Computer Graphics - Project 3</p>
+      <p>
+        An interactive 3D light show inspired by BLINK
+        Cincinnati, exploring lighting, colors, materials,
+        and textures using WebGL.
+      </p>
+    </header>
+    <hr>
     <label>
       Model
       <select id="model-select">
@@ -33,7 +71,16 @@
     </label>
     <button id="reset-view" type="button">Reset view</button>
     <div id="status"></div>
-    <div class="hint">Drag: orbit · Shift/right-drag: pan · Wheel: zoom · R: reset</div>
+    <div class="hint">
+      <strong>Controls:</strong>
+      <ul>
+        <li>Left-click and drag: Rotate camera</li>
+        <li>Shift or right-click and drag: Pan camera</li>
+        <li>Scroll wheel: Zoom in/out</li>
+        <li>R: Reset camera</li>
+        <li>Model dropdown: Change 3D model</li>
+      </ul>
+    </div>
     <div class="credits">
       Spot: Keenan Crane, public domain
       (<a href="https://www.cs.cmu.edu/~kmcrane/Projects/ModelRepository/" target="_blank" rel="noopener">model repository</a>).<br>
