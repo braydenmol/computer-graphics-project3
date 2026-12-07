@@ -19,12 +19,12 @@ const { mat3, mat4 } = glMatrix;
 // Each entry in the model dropdown (index.html) must have a matching key here.
 const MODELS = {
     spot: { obj: 'models/spot.obj', texture: 'models/spot_texture.png' },
-    teapot: { obj: 'models/teapot.obj', texture: '/models/Marble012_2K-JPG_Color.jpg' }
+    teapot: { obj: 'models/teapot.obj', texture: './models/Marble012_2K-JPG_Color.jpg' }
 };
 
 const TEXTURES = {
-    marble: 'models/Marble012_2K-JPG_Color.jpg',
-    bricks: 'models/bricks.png'
+    marble: './models/Marble012_2K-JPG_Color.jpg',
+    bricks: './models/bricks.png'
 };
 
 // Must match the layout(location = N) numbers in shaders/basic.vert.
