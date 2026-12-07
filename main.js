@@ -22,6 +22,11 @@ const MODELS = {
     teapot: { obj: 'models/teapot.obj', texture: '/models/Marble012_2K-JPG_Color.jpg' }
 };
 
+const TEXTURES = {
+    marble: 'models/Marble012_2K-JPG_Color.jpg',
+    bricks: 'models/bricks.png'
+};
+
 // Must match the layout(location = N) numbers in shaders/basic.vert.
 const ATTRIB = { position: 0, normal: 1, texCoord: 2 };
 
@@ -52,6 +57,19 @@ const material = {
     specularStrength: 0.7
 };
 
+// Artistic effect settings
+const effects = {
+    strength: 1.0,
+    speed: 2.0
+};
+
+const shaderPrograms = {};
+
+// Automated light show settings
+let lightShowActive = false;
+let lightShowStart = 0;
+let savedSettings = null;
+
 // -----------------------------------------------------------------------------
 // State shared between the functions below
 // -----------------------------------------------------------------------------
@@ -79,12 +97,17 @@ async function main() {
 
   // Step 1: load both shader files *at the same time*, then wait for both.
   // Promise.all resolves when every promise in the list has resolved.
-  const [vertexSource, fragmentSource] = await Promise.all([
-    loadText('shaders/basic.vert'),
-    loadText('shaders/basic.frag'),
-  ]);
-  program = createProgram(gl, vertexSource, fragmentSource);
-  uniforms = getUniforms(gl, program, [
+  // Load all shader files
+const [vertexSource, basicSource, neonSource, rainbowSource]
+    = await Promise.all([
+        loadText('shaders/basic.vert'),
+        loadText('shaders/basic.frag'),
+        loadText('shaders/neon.frag'),
+        loadText('shaders/rainbow.frag')
+    ]);
+
+// Uniforms shared by all three shaders
+const uniformNames = [
     'uModel',
     'uView',
     'uProjection',
@@ -93,7 +116,6 @@ async function main() {
     'uHasTexture',
     'uFallbackColor',
 
-    // Lighting uniforms
     'uCameraPosition',
     'uAmbientStrength',
 
@@ -105,10 +127,50 @@ async function main() {
     'uPointColor',
     'uPointIntensity',
 
-    // Material uniforms
     'uShininess',
     'uSpecularStrength'
-]);
+];
+
+// Store each fragment shader
+const sources = {
+    basic: basicSource,
+    neon: neonSource,
+    rainbow: rainbowSource
+};
+
+// Compile all shader programs at startup
+for (const name in sources) {
+    const shaderProgram = createProgram(
+        gl,
+        vertexSource,
+        sources[name]
+    );
+
+    const shaderUniforms = getUniforms(
+        gl,
+        shaderProgram,
+        uniformNames
+    );
+
+    // Additional artistic effect uniforms
+    shaderUniforms.uTime =
+        gl.getUniformLocation(shaderProgram, 'uTime');
+
+    shaderUniforms.uEffectStrength =
+        gl.getUniformLocation(shaderProgram, 'uEffectStrength');
+
+    shaderUniforms.uAnimationSpeed =
+        gl.getUniformLocation(shaderProgram, 'uAnimationSpeed');
+
+    shaderPrograms[name] = {
+        program: shaderProgram,
+        uniforms: shaderUniforms
+    };
+}
+
+// Start with standard lighting
+program = shaderPrograms.basic.program;
+uniforms = shaderPrograms.basic.uniforms;
 
   camera = new OrbitCamera(canvas);
 
@@ -125,6 +187,172 @@ async function main() {
   document.getElementById('reset-view').addEventListener('click', () => camera.reset());
 
   // TODO (UI controls): connect your light controls in index.html here.
+  // Ambient light controls
+  document.getElementById('ambient-strength')
+    .addEventListener('input', (e) => {
+      lighting.ambientStrength = Number(e.target.value);
+    });
+
+  // Directional light controls
+  document.getElementById('directional-color')
+    .addEventListener('input', (e) => {
+      lighting.directionalColor = hexToRGB(e.target.value);
+    });
+
+  document.getElementById('directional-intensity')
+    .addEventListener('input', (e) => {
+      lighting.directionalIntensity = Number(e.target.value);
+    });
+
+  document.getElementById('direction-x')
+    .addEventListener('input', (e) => {
+      lighting.directionalDirection[0] = Number(e.target.value);
+    });
+
+  document.getElementById('direction-y')
+    .addEventListener('input', (e) => {
+      lighting.directionalDirection[1] = Number(e.target.value);
+    });
+
+  document.getElementById('direction-z')
+    .addEventListener('input', (e) => {
+      lighting.directionalDirection[2] = Number(e.target.value);
+    });
+
+  // Point light controls
+  document.getElementById('point-color')
+    .addEventListener('input', (e) => {
+      lighting.pointColor = hexToRGB(e.target.value);
+    });
+
+  document.getElementById('point-intensity')
+    .addEventListener('input', (e) => {
+      lighting.pointIntensity = Number(e.target.value);
+    });
+
+  document.getElementById('point-x')
+    .addEventListener('input', (e) => {
+      lighting.pointPosition[0] = Number(e.target.value);
+    });
+
+  document.getElementById('point-y')
+    .addEventListener('input', (e) => {
+      lighting.pointPosition[1] = Number(e.target.value);
+    });
+
+  document.getElementById('point-z')
+    .addEventListener('input', (e) => {
+      lighting.pointPosition[2] = Number(e.target.value);
+    });
+
+  // Material controls
+  document.getElementById('shininess')
+    .addEventListener('input', (e) => {
+      material.shininess = Number(e.target.value);
+    });
+
+  document.getElementById('specular-strength')
+    .addEventListener('input', (e) => {
+      material.specularStrength = Number(e.target.value);
+    });
+
+  // Texture selection
+  document.getElementById('texture-select')
+    .addEventListener('change', (e) => {
+      MODELS.teapot.texture = TEXTURES[e.target.value];
+
+      if (modelSelect.value === 'teapot') {
+        loadModel('teapot').catch(showError);
+      }
+    });
+
+// Switch between shader programs
+document.getElementById('effect-select')
+    .addEventListener('change', (e) => {
+        const selected = shaderPrograms[e.target.value];
+
+        program = selected.program;
+        uniforms = selected.uniforms;
+
+        gl.useProgram(program);
+    });
+
+// Artistic effect strength
+document.getElementById('effect-strength')
+    .addEventListener('input', (e) => {
+        effects.strength = Number(e.target.value);
+    });
+
+// Animation speed
+document.getElementById('animation-speed')
+    .addEventListener('input', (e) => {
+        effects.speed = Number(e.target.value);
+  });
+
+// Switch between shader programs
+document.getElementById('effect-select')
+    .addEventListener('change', (e) => {
+        const selected = shaderPrograms[e.target.value];
+
+        program = selected.program;
+        uniforms = selected.uniforms;
+
+        gl.useProgram(program);
+    });
+
+// Artistic effect strength
+document.getElementById('effect-strength')
+    .addEventListener('input', (e) => {
+        effects.strength = Number(e.target.value);
+    });
+
+// Animation speed
+document.getElementById('animation-speed')
+    .addEventListener('input', (e) => {
+        effects.speed = Number(e.target.value);
+    });
+
+// Start and stop the automated light show
+const showButton = document.getElementById('light-show-button');
+
+showButton.addEventListener('click', () => {
+    lightShowActive = !lightShowActive;
+
+    if (lightShowActive) {
+        // Save the user's current settings
+        savedSettings = {
+            lighting: JSON.parse(JSON.stringify(lighting)),
+            material: { ...material },
+            effects: { ...effects },
+            shader: document.getElementById('effect-select').value
+        };
+
+        lightShowStart = performance.now();
+
+        showButton.textContent = 'Stop Light Show';
+    }
+
+    else {
+        // Restore the original settings
+        Object.assign(lighting, savedSettings.lighting);
+        Object.assign(material, savedSettings.material);
+        Object.assign(effects, savedSettings.effects);
+
+        switchShader(savedSettings.shader);
+
+        showButton.textContent = 'Start Light Show';
+
+        document.getElementById('show-status').textContent =
+            'Light show inactive';
+    }
+
+    // Disable manual effect controls during the show
+    document.querySelectorAll(
+        '#panel input, #effect-select'
+    ).forEach((control) => {
+        control.disabled = lightShowActive;
+    });
+});
 
   // Step 4: everything is ready, so start drawing.
   requestAnimationFrame(render);
@@ -197,6 +425,104 @@ function deleteModel(model) {
 
 function setStatus(text) {
   document.getElementById('status').textContent = text;
+
+  // Convert a hexadecimal color into RGB values for WebGL
+  function hexToRGB(hex) {
+    const r = parseInt(hex.substring(1, 3), 16) / 255;
+    const g = parseInt(hex.substring(3, 5), 16) / 255;
+    const b = parseInt(hex.substring(5, 7), 16) / 255;
+
+    return [r, g, b];
+  }
+}
+
+// Switch to an existing shader program
+function switchShader(name) {
+    const selected = shaderPrograms[name];
+
+    program = selected.program;
+    uniforms = selected.uniforms;
+
+    gl.useProgram(program);
+
+    document.getElementById('effect-select').value = name;
+}
+
+// Update the automated light show
+function updateLightShow(timeMs) {
+    if (!lightShowActive) {
+        return;
+    }
+    // Time since the show started
+    const elapsed = (timeMs - lightShowStart) / 1000;
+    // Repeat the show every 20 seconds
+    const phase = elapsed % 20;
+    // Move the point light around the model
+    lighting.pointPosition[0] = Math.cos(elapsed * 1.5) * 3;
+    lighting.pointPosition[1] = 1.5 + Math.sin(elapsed);
+    lighting.pointPosition[2] = Math.sin(elapsed * 1.5) * 3;
+    // Smoothly changing light colors
+    lighting.directionalColor = [
+        0.5 + 0.5 * Math.sin(elapsed),
+        0.5 + 0.5 * Math.sin(elapsed + 2.094),
+        0.5 + 0.5 * Math.sin(elapsed + 4.188)
+    ];
+    lighting.pointColor = [
+        0.5 + 0.5 * Math.sin(elapsed + 3.14),
+        0.5 + 0.5 * Math.sin(elapsed + 5.234),
+        0.5 + 0.5 * Math.sin(elapsed + 7.328)
+    ];
+    // Default lighting and material values
+    lighting.ambientStrength = 0.2;
+    lighting.directionalIntensity = 1.2;
+    lighting.pointIntensity = 2.5;
+
+    material.shininess = 64;
+    material.specularStrength = 1.0;
+
+    const status = document.getElementById('show-status');
+
+    // Phase 1: Opening
+    if (phase < 5) {
+        switchShader('basic');
+        status.textContent = 'Phase 1: Opening';
+    }
+    // Phase 2: Neon
+    else if (phase < 10) {
+        switchShader('neon');
+        effects.strength = 1.5 + Math.sin(elapsed * 3);
+        effects.speed = 3;
+
+        status.textContent = 'Phase 2: Neon Glow';
+    }
+    // Phase 3: Rainbow
+    else if (phase < 15) {
+        switchShader('rainbow');
+
+        effects.strength = 1.0;
+        effects.speed = 4;
+
+        status.textContent = 'Phase 3: Rainbow Waves';
+    }
+    // Phase 4: Finale
+    else {
+        switchShader('neon');
+        lighting.directionalColor = [1.0, 0.7, 0.2];
+        lighting.pointColor = [1.0, 0.1, 0.5];
+
+        lighting.directionalIntensity =
+            1.5 + 0.5 * Math.sin(elapsed * 4);
+
+        lighting.pointIntensity =
+            3.0 + Math.sin(elapsed * 4);
+
+        effects.strength =
+            2.0 + Math.sin(elapsed * 4);
+
+        effects.speed = 5;
+
+        status.textContent = 'Phase 4: Grand Finale';
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -221,6 +547,9 @@ function render(timeMs) {
   // Normals need the inverse transpose of the model matrix so they stay
   // perpendicular to the surface under non-uniform scaling.
   const normalMatrix = mat3.normalFromMat4(mat3.create(), model);
+
+  // Update automated lighting before rendering
+  updateLightShow(timeMs);
 
   gl.useProgram(program);
   gl.uniformMatrix4fv(uniforms.uModel, false, model);
@@ -289,6 +618,28 @@ gl.uniform1f(
     uniforms.uSpecularStrength,
     material.specularStrength
 );
+
+// Artistic effect uniforms
+if (uniforms.uTime != null) {
+    gl.uniform1f(
+        uniforms.uTime,
+        (timeMs / 1000) % TIME_WRAP_SECONDS
+    );
+}
+
+if (uniforms.uEffectStrength != null) {
+    gl.uniform1f(
+        uniforms.uEffectStrength,
+        effects.strength
+    );
+}
+
+if (uniforms.uAnimationSpeed != null) {
+    gl.uniform1f(
+        uniforms.uAnimationSpeed,
+        effects.speed
+    );
+}
 
   // TODO (artistic): update any values that change over time here.
 
