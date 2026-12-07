@@ -18,8 +18,8 @@ const { mat3, mat4 } = glMatrix;
 
 // Each entry in the model dropdown (index.html) must have a matching key here.
 const MODELS = {
-  spot:   { obj: 'models/spot.obj',   texture: 'models/spot_texture.png' },
-  teapot: { obj: 'models/teapot.obj', texture: 'models/bricks.png' }
+    spot: { obj: 'models/spot.obj', texture: 'models/spot_texture.png' },
+    teapot: { obj: 'models/teapot.obj', texture: '/models/Marble012_2K-JPG_Color.jpg' }
 };
 
 // Must match the layout(location = N) numbers in shaders/basic.vert.
@@ -32,6 +32,25 @@ const FIELD_OF_VIEW = (45 * Math.PI) / 180;
 // A float has about 7 significant digits. If time grew forever, animations in
 // the shader would get choppy after a few hours, so we wrap it around instead.
 const TIME_WRAP_SECONDS = 1000;
+
+// Lighting settings
+const lighting = {
+    ambientStrength: 0.2,
+
+    directionalDirection: [-1, -1, -1],
+    directionalColor: [0.3, 0.7, 1.0],
+    directionalIntensity: 1.0,
+
+    pointPosition: [2.0, 1.0, 2.0],
+    pointColor: [1.0, 0.2, 0.6],
+    pointIntensity: 2.0
+};
+
+// Material settings
+const material = {
+    shininess: 32.0,
+    specularStrength: 0.7
+};
 
 // -----------------------------------------------------------------------------
 // State shared between the functions below
@@ -66,10 +85,30 @@ async function main() {
   ]);
   program = createProgram(gl, vertexSource, fragmentSource);
   uniforms = getUniforms(gl, program, [
-    'uModel', 'uView', 'uProjection', 'uNormalMatrix',
-    'uTexture', 'uHasTexture', 'uFallbackColor', 'uTime',
-    // TODO (lighting): add the names of your light and material uniforms here.
-  ]);
+    'uModel',
+    'uView',
+    'uProjection',
+    'uNormalMatrix',
+    'uTexture',
+    'uHasTexture',
+    'uFallbackColor',
+
+    // Lighting uniforms
+    'uCameraPosition',
+    'uAmbientStrength',
+
+    'uDirectionalDirection',
+    'uDirectionalColor',
+    'uDirectionalIntensity',
+
+    'uPointPosition',
+    'uPointColor',
+    'uPointIntensity',
+
+    // Material uniforms
+    'uShininess',
+    'uSpecularStrength'
+]);
 
   camera = new OrbitCamera(canvas);
 
@@ -188,7 +227,6 @@ function render(timeMs) {
   gl.uniformMatrix4fv(uniforms.uView, false, view);
   gl.uniformMatrix4fv(uniforms.uProjection, false, projection);
   gl.uniformMatrix3fv(uniforms.uNormalMatrix, false, normalMatrix);
-  gl.uniform1f(uniforms.uTime, (timeMs / 1000) % TIME_WRAP_SECONDS);
 
   // --- Texture ---
   gl.activeTexture(gl.TEXTURE0);
@@ -197,8 +235,60 @@ function render(timeMs) {
   gl.uniform1i(uniforms.uHasTexture, currentModel.hasUVs ? 1 : 0);
   gl.uniform3fv(uniforms.uFallbackColor, FALLBACK_COLOR);
 
-  // TODO (lighting): send light and material values to the shaders here,
-  // e.g. the camera position from camera.getPosition().
+// Camera position
+gl.uniform3fv(
+    uniforms.uCameraPosition,
+    camera.getPosition()
+);
+
+// Ambient lighting
+gl.uniform1f(
+    uniforms.uAmbientStrength,
+    lighting.ambientStrength
+);
+
+// Directional lighting
+gl.uniform3fv(
+    uniforms.uDirectionalDirection,
+    lighting.directionalDirection
+);
+
+gl.uniform3fv(
+    uniforms.uDirectionalColor,
+    lighting.directionalColor
+);
+
+gl.uniform1f(
+    uniforms.uDirectionalIntensity,
+    lighting.directionalIntensity
+);
+
+// Point lighting
+gl.uniform3fv(
+    uniforms.uPointPosition,
+    lighting.pointPosition
+);
+
+gl.uniform3fv(
+    uniforms.uPointColor,
+    lighting.pointColor
+);
+
+gl.uniform1f(
+    uniforms.uPointIntensity,
+    lighting.pointIntensity
+);
+
+// Material properties
+gl.uniform1f(
+    uniforms.uShininess,
+    material.shininess
+);
+
+gl.uniform1f(
+    uniforms.uSpecularStrength,
+    material.specularStrength
+);
 
   // TODO (artistic): update any values that change over time here.
 
